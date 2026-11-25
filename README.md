@@ -95,6 +95,16 @@ It registers four tools:
 
 The tools have unit-test coverage, but the server has not been verified with a real MCP client, a live database, or an authorization layer. The validation tool's fixed object list can differ from the objects reflected by execution; keep this limitation in mind when configuring a target schema. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for the audited status.
 
+## Run the LangGraph workflow
+
+After completing the database and environment setup above, run the sample workflow:
+
+```sh
+uv run --no-sync python -m text_to_sql_agent.scripts.run_agent_graph
+```
+
+The sample starts an MCP client, builds `text_to_sql_graph` with that client, and prints the final state. The graph nodes are asynchronous, so the sample calls `ainvoke` rather than the synchronous `invoke` method.
+
 ## Prerequisites
 
 - Python 3.12

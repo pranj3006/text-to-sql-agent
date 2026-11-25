@@ -27,12 +27,13 @@ Translate natural-language retail analytics questions into safe SQL, execute aga
 | Schema retrieval | PostgreSQL FTS, OpenAI embedding generation, pgvector vector retrieval, and hybrid FTS/vector retrieval with RRF are implemented under `app/rag/`. | Unit tests cover RRF, hybrid behavior, retrieval metrics, and benchmark case integrity. | These are standalone experimental components; the SQL-generation flow does not currently call them. |
 | Retrieval evaluation | Three evaluators share 15 cases (R01–R15) and report Recall@3/5/10, Precision@5, MRR@10, nDCG@5, and latency. | Benchmark definitions and metrics are covered by unit tests. | Evaluators print to stdout and do not persist a benchmark report. The live benchmark was not rerun in this audit. |
 | MCP server and FastAPI client | Server registers `health_check`, `search_schema`, `validate_sql_tool`, and `execute_readonly_sql`; FastAPI owns one lifespan-scoped client and exposes `/mcp/tools` and `/mcp/schema-search`. | 34 API/MCP tests pass: lifecycle and endpoint tests with a fake client, MCP tool/client unit tests, and a stdio smoke test against the real server. | API tests verify startup, app-state dependency use, shared client reuse, structured schema-search results, shutdown, and startup failure. The stdio test verifies tool discovery, health checks, and SQL validation only; database-backed behavior and authorization remain unverified. The validator uses a hard-coded PostgreSQL/public object allowlist; execution separately reflects and validates against the configured analytics database. |
-| LangGraph | No integration found. | — | Not started. |
+| LangGraph | Compiled workflow for schema retrieval, SQL generation, validation, and execution. | Graph tests cover error routing, repeated invocation isolation, original-question retention on failures, SQL retention on success, and early termination after upstream failures using mocked service boundaries. | Graph orchestration is not connected to the API and has not been verified against a live model or database. |
 | Hardening | Auth/RBAC, cache, Celery, and telemetry scaffolding exists. | Not verified as a complete runtime path. | No production readiness or security claim is supported. |
 
 ## Recent code changes reviewed
 
 - The MCP implementation is under `src/text_to_sql_agent/mcp_app/`. FastAPI starts one MCP client in its lifespan, makes it available through `app.state.mcp_client`, and exposes `/mcp/tools` and `/mcp/schema-search`. The client closes and the database engines are disposed on shutdown; a client-startup error fails application startup.
+- The LangGraph workflow is built by `app/agent/graph/graph.py`; `build_graph` binds the MCP client to the retrieval and validation/execution nodes. Focused tests cover graph routing, repeated invocations, state retention, and upstream-failure short-circuiting with service calls mocked, not live model or database behavior. The graph is not connected to the FastAPI `/query` route.
 - MCP client/API lifecycle and endpoint tests are under `src/text_to_sql_agent/tests/api/`. They use a fake client and do not exercise database-backed schema retrieval. The MCP server remains independently runnable and its tools do not form an integrated `/query` agent workflow. The SQL execution tool reuses the existing Text-to-SQL execution path; the validator has its own fixed table/schema allowlist.
 - The retrieval benchmark in `src/text_to_sql_agent/evaluation/rag/retrieval_cases.py` defines 15 cases and uses the same corpus as the RAG/document retrieval components.
 - Hybrid retrieval with Reciprocal Rank Fusion and focused tests are implemented under `src/text_to_sql_agent/app/rag/`, `src/text_to_sql_agent/evaluation/rag/`, and `src/text_to_sql_agent/tests/rag/`.
@@ -49,6 +50,14 @@ The following focused verification was run on 2026-11-16:
 
 - `DATABASE_URL='postgresql+asyncpg://localhost/app_db' TEXT_TO_SQL_DATABASE_URL='postgresql+psycopg://localhost/business_db' OPENAI_API_KEY='' LOG_DIR=/tmp OTEL_ENABLED=false uv run --no-sync pytest -q src/text_to_sql_agent/tests/api src/text_to_sql_agent/tests/mcp` — **34 passed** in 5.42s, with one dependency deprecation warning. The API tests mock the MCP client and database initialization; the stdio test covers tool discovery, health checks, and SQL validation. Database-backed tools were not called.
 - `git diff --check` — passed.
+
+Additional focused verification on 2026-11-20:
+
+- `DATABASE_URL='postgresql+asyncpg://localhost/app_db' TEXT_TO_SQL_DATABASE_URL='postgresql+psycopg://localhost/business_db' OPENAI_API_KEY='' LOG_DIR=/tmp OTEL_ENABLED=false uv run --no-sync pytest -q src/text_to_sql_agent/tests/test_agent_graph.py src/text_to_sql_agent/tests/test_agent_state.py` — **19 passed**. Graph calls to schema retrieval, SQL generation, validation, and execution were mocked; no live model or database was used.
+
+Additional graph state-isolation verification on 2026-11-24:
+
+- `DATABASE_URL='postgresql+asyncpg://localhost/app_db' TEXT_TO_SQL_DATABASE_URL='postgresql+psycopg://localhost/business_db' OPENAI_API_KEY='' LOG_DIR=/tmp OTEL_ENABLED=false uv run --no-sync pytest -q src/text_to_sql_agent/tests/test_agent_graph.py src/text_to_sql_agent/tests/test_agent_state.py` — **20 passed**. The suite includes repeated invocations with different questions, state retention assertions, and checks that upstream failures skip downstream services.
 
 These are unit/API and protocol results only; they do not establish live database or end-to-end Text-to-SQL behavior.
 

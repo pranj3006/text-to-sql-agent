@@ -11,7 +11,7 @@ Progress is updated only when supported by repository and test evidence. Statuse
 | 03 — Evaluation harness | PARTIAL / NOT RUN | Runners and golden data exist. The imported case list is only five cases due to a second assignment overriding the earlier list. No fresh baseline report was produced. |
 | 04 — Schema RAG | IMPLEMENTED COMPONENTS; EVALUATION REPORTED, NOT REPRODUCED | Curated documents, FTS, OpenAI embeddings, pgvector retrieval, hybrid RRF, and a 15-case benchmark are present. Supplied benchmark figures favor FTS on the current corpus, but no raw report is checked in and results were not reproduced in this audit. Retrieval is not integrated into SQL generation. |
 | 05 — MCP server/tools | IMPLEMENTED; DATABASE INTEGRATION NOT VERIFIED | Server registers health, schema search, SQL validation, and read-only execution tools. FastAPI starts one lifespan-scoped MCP client and exposes tool-list and schema-search endpoints. API lifecycle/endpoint tests and standalone client/server tests pass; database behavior and authorization remain unverified. |
-| 06 — LangGraph workflow | NOT STARTED | No LangGraph integration found. |
+| 06 — LangGraph workflow | PROTOTYPE / NOT INTEGRATED | A compiled three-node graph and unit/integration tests cover success and early-stop routing with mocked service boundaries. The graph is not connected to the API; no live model/database run or baseline accuracy comparison is recorded. |
 | 07 — Context and token optimization | NOT STARTED | No measurement or implementation found. |
 | 08 — Hardening | SCAFFOLDING ONLY | Auth/RBAC, cache, Celery, and telemetry code exists, but integration and operational behavior are not verified. Compose now provisions a `business_reader` login, but local SQL grants and runtime behavior are not verified and a complete SQL object/column policy is not established. |
 
@@ -93,9 +93,11 @@ The server registers `health_check`, `search_schema`, `validate_sql_tool`, and `
 The MCP client is not connected to the `/query` agent workflow. Before external use or declaring database integration complete, reconcile the validator's allowlist with target configuration, verify through configured databases, and define authentication/authorization and operational limits.
 
 ## Phase 06 — LangGraph workflow
-**Current status:** NOT STARTED
+**Current status:** PROTOTYPE / NOT INTEGRATED
 
-Introduce explicit stateful orchestration only if the workflow requires it. Bound retries, steps, tool calls, time, and state size; compare accuracy with the baseline.
+The compiled graph sequences schema retrieval, SQL generation, and validation/execution, stopping after schema retrieval or SQL generation errors. Focused integration tests exercise the graph routing with mocked service boundaries. The graph is not connected to the API, and live model/database behavior and baseline accuracy have not been verified.
+
+Before advancing this phase, bound retries, steps, tool calls, time, and state size; integrate only with explicit scope; and compare accuracy with the baseline.
 
 ## Phase 07 — Context and token optimization
 **Current status:** NOT STARTED
