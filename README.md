@@ -12,7 +12,7 @@ See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for the audited current statu
 - Application and query database split: implemented via `DATABASE_URL` and `TEXT_TO_SQL_DATABASE_URL` in [src/text_to_sql_agent/app/core/config.py](src/text_to_sql_agent/app/core/config.py)
 - Schema-document corpus and Alembic migration: present under [src/text_to_sql_agent/app/rag/schema_documents.py](src/text_to_sql_agent/app/rag/schema_documents.py) and [src/text_to_sql_agent/migrations/versions/ef3a65e3fc1f_create_schema_documents.py](src/text_to_sql_agent/migrations/versions/ef3a65e3fc1f_create_schema_documents.py)
 - FTS/vector/hybrid retrieval and metrics: implemented under [src/text_to_sql_agent/app/rag](src/text_to_sql_agent/app/rag) and [src/text_to_sql_agent/evaluation/rag](src/text_to_sql_agent/evaluation/rag)
-- Standalone MCP server and tools: [mcp_server.py](src/text_to_sql_agent/mcp/mcp_server.py) registers `health_check`, `search_schema`, `validate_sql_tool`, and `execute_readonly_sql`; this server is not integrated into the FastAPI `/query` flow
+- Standalone MCP server and tools: [mcp_server.py](src/text_to_sql_agent/mcp_app/mcp_server.py) registers `health_check`, `search_schema`, `validate_sql_tool`, and `execute_readonly_sql`; this server is not integrated into the FastAPI `/query` flow
 - Query-generator golden set: present in [src/text_to_sql_agent/evaluation/query_generator/golden_cases.py](src/text_to_sql_agent/evaluation/query_generator/golden_cases.py), but the second assignment overrides the earlier case list and is not a verified production dataset
 
 ## Local quick start
@@ -109,9 +109,32 @@ The sample starts an MCP client, builds `text_to_sql_graph` with that client, an
 
 - Python 3.12
 - [`uv`](https://docs.astral.sh/uv/)
+- GNU Make
 - Node.js and npm on `PATH` to run `mcp dev` with the MCP Inspector
 - Docker with the Compose plugin, for PostgreSQL 17 with pgvector
 - An OpenAI API key for baseline query generation (the unit tests and reference-query evaluation do not call the model)
+
+## Common Make commands
+
+Run these targets from the repository root. `make` or `make help` lists the available targets. Install dependencies with `make install`; the commands use the already-synchronized environment with `uv run --no-sync`.
+
+| Command | Purpose |
+|---|---|
+| `make db-up`, `make db-status`, `make db-logs`, `make db-down` | Manage the local Compose services; `db-down` preserves the database files |
+| `make dev` | Run the FastAPI app with reload enabled |
+| `make mcp` | Run the standalone MCP server over stdio |
+| `make mcp-dev` | Open the MCP Inspector; requires Node.js and npm |
+| `make graph` | Run the sample LangGraph workflow |
+| `make test` | Run the full suite, including its PostgreSQL-backed retrieval test |
+| `make test-fast` | Run the suite except for that live PostgreSQL test |
+| `make migrate`, `make index-schema` | Apply application-database migrations and index schema documents |
+| `make index-embeddings`, `make embeddings-smoke` | Generate embeddings or test the embedding API; may incur API usage |
+| `make eval-golden` | Refresh reference-query results; overwrites `golden_results.json` |
+| `make eval-baseline`, `make eval-langgraph` | Run model/database-backed query evaluations; may incur chat API usage |
+| `make eval-baseline-v2` | Run the experimental retrieval-backed baseline evaluation |
+| `make eval-fts`, `make eval-vector`, `make eval-hybrid` | Run retrieval evaluations; vector and hybrid use the embedding API |
+
+Database-dependent targets expect the root `.env` to contain the required application and query database settings; model/embedding targets also require `OPENAI_API_KEY`. `make test-fast` supplies placeholder settings and excludes the PostgreSQL-backed retrieval test. The complete setup and evaluation limitations are described below.
 
 ## Install
 
@@ -320,7 +343,8 @@ The repository does not yet integrate retrieval into the SQL-generation flow, so
 
 - `src/text_to_sql_agent/app/` — FastAPI entry point, prototype baseline, configuration, database access, and scaffolding.
 - `src/text_to_sql_agent/app/rag/` — schema-document corpus, FTS/vector/hybrid retrieval, and ranking helpers.
-- `src/text_to_sql_agent/mcp/` — standalone MCP server and schema-search, SQL-validation, and read-only SQL-execution tools; not connected to FastAPI runtime.
+- `src/text_to_sql_agent/mcp_app/` — standalone MCP server and client modules; not connected to the FastAPI `/query` workflow.
+- `src/text_to_sql_agent/mcp_app/tools/` — MCP schema-search, SQL-validation, and read-only SQL-execution tools.
 - `src/text_to_sql_agent/db_scripts/` — retail schema and seed data for `business_db`; `schema_documents` in `app_db` is managed by Alembic.
 - `src/text_to_sql_agent/evaluation/` — reference/baseline runners and experimental retrieval metrics.
 - `src/text_to_sql_agent/tests/` — unit and database-dependent tests.

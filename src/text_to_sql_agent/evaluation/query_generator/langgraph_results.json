@@ -1,0 +1,63 @@
+{
+  "total": 5,
+  "passed": 0,
+  "schema_mismatch": 0,
+  "failed": 0,
+  "errors": 5,
+  "accuracy": 0.0,
+  "results": [
+    {
+      "id": "Q02",
+      "question": "Which 5 products generated the highest net revenue?",
+      "status": "ERROR",
+      "expected_columns": [
+        "product_name",
+        "net_revenue"
+      ],
+      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
+      "latency_seconds": 0.0
+    },
+    {
+      "id": "Q03",
+      "question": "What is the net revenue by customer region?",
+      "status": "ERROR",
+      "expected_columns": [
+        "region",
+        "net_revenue"
+      ],
+      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
+      "latency_seconds": 0.0
+    },
+    {
+      "id": "Q04",
+      "question": "How many completed orders were placed in Q2 2026?",
+      "status": "ERROR",
+      "expected_columns": [
+        "completed_order_count"
+      ],
+      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
+      "latency_seconds": 0.0
+    },
+    {
+      "id": "Q07",
+      "question": "What is the net revenue by product category?",
+      "status": "ERROR",
+      "expected_columns": [
+        "category",
+        "net_revenue"
+      ],
+      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
+      "latency_seconds": 0.0
+    },
+    {
+      "id": "Q09",
+      "question": "What is the net line value associated with cancelled orders, for reconciliation purposes?",
+      "status": "ERROR",
+      "expected_columns": [
+        "cancelled_order_line_value"
+      ],
+      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
+      "latency_seconds": 0.0
+    }
+  ]
+}
