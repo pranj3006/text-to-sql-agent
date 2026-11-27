@@ -1,63 +1,242 @@
 {
   "total": 5,
-  "passed": 0,
+  "passed": 3,
   "schema_mismatch": 0,
-  "failed": 0,
-  "errors": 5,
-  "accuracy": 0.0,
+  "failed": 2,
+  "errors": 0,
+  "accuracy": 0.6,
   "results": [
     {
       "id": "Q02",
       "question": "Which 5 products generated the highest net revenue?",
-      "status": "ERROR",
+      "status": "PASS",
       "expected_columns": [
         "product_name",
         "net_revenue"
       ],
-      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
-      "latency_seconds": 0.0
+      "latency_seconds": 3.468,
+      "result_match": true,
+      "output_schema_match": true,
+      "actual_columns": [
+        "product_name",
+        "net_revenue"
+      ],
+      "missing_columns": [],
+      "extra_columns": [],
+      "expected_rows": [
+        {
+          "product_name": "Coffee",
+          "net_revenue": "16980.000000"
+        },
+        {
+          "product_name": "Tea",
+          "net_revenue": "9075.000000"
+        },
+        {
+          "product_name": "Shampoo",
+          "net_revenue": "6030.000000"
+        },
+        {
+          "product_name": "Biscuits",
+          "net_revenue": "4350.000000"
+        },
+        {
+          "product_name": "Soap",
+          "net_revenue": "3520.000000"
+        }
+      ],
+      "actual_rows": [
+        {
+          "product_name": "Coffee",
+          "net_revenue": 16980.0
+        },
+        {
+          "product_name": "Tea",
+          "net_revenue": 9075.0
+        },
+        {
+          "product_name": "Shampoo",
+          "net_revenue": 6030.0
+        },
+        {
+          "product_name": "Biscuits",
+          "net_revenue": 4350.0
+        },
+        {
+          "product_name": "Soap",
+          "net_revenue": 3520.0
+        }
+      ],
+      "generated_sql": "SELECT p.product_name, \n       COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN products p ON oi.product_id = p.product_id\nWHERE o.status = 'completed'\nGROUP BY p.product_name\nORDER BY net_revenue DESC\nLIMIT 5;",
+      "validated_sql": "SELECT p.product_name, COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue FROM \"public\".order_items AS oi JOIN \"public\".orders AS o ON oi.order_id = o.order_id JOIN \"public\".products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.product_name ORDER BY net_revenue DESC LIMIT 5"
     },
     {
       "id": "Q03",
       "question": "What is the net revenue by customer region?",
-      "status": "ERROR",
+      "status": "PASS",
       "expected_columns": [
         "region",
         "net_revenue"
       ],
-      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
-      "latency_seconds": 0.0
+      "latency_seconds": 2.49,
+      "result_match": true,
+      "output_schema_match": true,
+      "actual_columns": [
+        "region",
+        "net_revenue"
+      ],
+      "missing_columns": [],
+      "extra_columns": [],
+      "expected_rows": [
+        {
+          "region": "East",
+          "net_revenue": "2720.000000"
+        },
+        {
+          "region": "North",
+          "net_revenue": "15840.000000"
+        },
+        {
+          "region": "South",
+          "net_revenue": "6980.000000"
+        },
+        {
+          "region": "West",
+          "net_revenue": "16735.000000"
+        }
+      ],
+      "actual_rows": [
+        {
+          "region": "East",
+          "net_revenue": 2720.0
+        },
+        {
+          "region": "North",
+          "net_revenue": 15840.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 6980.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 16735.0
+        }
+      ],
+      "generated_sql": "SELECT c.region, COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.status = 'completed'\nGROUP BY c.region;",
+      "validated_sql": "SELECT c.region, COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue FROM \"public\".customers AS c JOIN \"public\".orders AS o ON c.customer_id = o.customer_id JOIN \"public\".order_items AS oi ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY c.region LIMIT 100"
     },
     {
       "id": "Q04",
       "question": "How many completed orders were placed in Q2 2026?",
-      "status": "ERROR",
+      "status": "PASS",
       "expected_columns": [
         "completed_order_count"
       ],
-      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
-      "latency_seconds": 0.0
+      "latency_seconds": 2.621,
+      "result_match": true,
+      "output_schema_match": true,
+      "actual_columns": [
+        "completed_order_count"
+      ],
+      "missing_columns": [],
+      "extra_columns": [],
+      "expected_rows": [
+        {
+          "completed_order_count": 3
+        }
+      ],
+      "actual_rows": [
+        {
+          "completed_order_count": 3
+        }
+      ],
+      "generated_sql": "SELECT COUNT(*) AS completed_order_count\nFROM orders\nWHERE status = 'completed' \n  AND order_date >= DATE '2026-04-01' \n  AND order_date < DATE '2026-07-01';",
+      "validated_sql": "SELECT COUNT(*) AS completed_order_count FROM \"public\".orders WHERE status = 'completed' AND order_date >= CAST('2026-04-01' AS DATE) AND order_date < CAST('2026-07-01' AS DATE) LIMIT 100"
     },
     {
       "id": "Q07",
       "question": "What is the net revenue by product category?",
-      "status": "ERROR",
+      "status": "FAIL",
       "expected_columns": [
         "category",
         "net_revenue"
       ],
-      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
-      "latency_seconds": 0.0
+      "latency_seconds": 3.251,
+      "result_match": false,
+      "output_schema_match": false,
+      "actual_columns": [
+        "product_category",
+        "net_revenue"
+      ],
+      "missing_columns": [
+        "category"
+      ],
+      "extra_columns": [
+        "product_category"
+      ],
+      "expected_rows": [
+        {
+          "category": "Beverages",
+          "net_revenue": "26055.000000"
+        },
+        {
+          "category": "Personal Care",
+          "net_revenue": "9550.000000"
+        },
+        {
+          "category": "Snacks",
+          "net_revenue": "6670.000000"
+        }
+      ],
+      "actual_rows": [
+        {
+          "product_category": "Beverages",
+          "net_revenue": 26055.0
+        },
+        {
+          "product_category": "Personal Care",
+          "net_revenue": 9550.0
+        },
+        {
+          "product_category": "Snacks",
+          "net_revenue": 6670.0
+        }
+      ],
+      "generated_sql": "SELECT \n    p.category AS product_category,\n    COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue\nFROM \n    order_items oi\nJOIN \n    orders o ON oi.order_id = o.order_id\nJOIN \n    products p ON oi.product_id = p.product_id\nWHERE \n    o.status = 'completed'\nGROUP BY \n    p.category\nORDER BY \n    p.category;",
+      "validated_sql": "SELECT p.category AS product_category, COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_revenue FROM \"public\".order_items AS oi JOIN \"public\".orders AS o ON oi.order_id = o.order_id JOIN \"public\".products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.category ORDER BY p.category LIMIT 100"
     },
     {
       "id": "Q09",
       "question": "What is the net line value associated with cancelled orders, for reconciliation purposes?",
-      "status": "ERROR",
+      "status": "FAIL",
       "expected_columns": [
         "cancelled_order_line_value"
       ],
-      "error": "TypeError: process_question() missing 1 required positional argument: 'client'",
-      "latency_seconds": 0.0
+      "latency_seconds": 2.264,
+      "result_match": false,
+      "output_schema_match": false,
+      "actual_columns": [
+        "net_line_value"
+      ],
+      "missing_columns": [
+        "cancelled_order_line_value"
+      ],
+      "extra_columns": [
+        "net_line_value"
+      ],
+      "expected_rows": [
+        {
+          "cancelled_order_line_value": "10000.000000"
+        }
+      ],
+      "actual_rows": [
+        {
+          "net_line_value": 10000.0
+        }
+      ],
+      "generated_sql": "SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_line_value\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.status = 'cancelled';",
+      "validated_sql": "SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 0) AS net_line_value FROM \"public\".orders AS o JOIN \"public\".order_items AS oi ON o.order_id = oi.order_id WHERE o.status = 'cancelled' LIMIT 100"
     }
   ]
 }
