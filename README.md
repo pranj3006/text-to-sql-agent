@@ -83,7 +83,7 @@ The MCP server is a separate process, not part of FastAPI startup. It uses the s
 
 ```sh
 cd src/text_to_sql_agent
-uv run mcp dev mcp/mcp_server.py
+uv run mcp dev mcp_app/mcp_server.py
 ```
 
 It registers four tools:

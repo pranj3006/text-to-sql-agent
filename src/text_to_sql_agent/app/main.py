@@ -1,7 +1,7 @@
 
 import sys
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated,Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +13,7 @@ from text_to_sql_agent.app.text_to_sql import (
     answer_question,
     dispose_query_database_engine,
 )
-from text_to_sql_agent.app.services.query_service import answer_query
+from text_to_sql_agent.app.services.query_service import answer_query,process_question
 from text_to_sql_agent.app.core.config import settings
 from text_to_sql_agent.app.core.exceptions import register_exception_handlers
 from text_to_sql_agent.app.core.logging import configure_logging, get_logger
@@ -24,6 +24,8 @@ from text_to_sql_agent.app.core.otel import configure_otel, shutdown_otel
 from text_to_sql_agent.app.db.init_pgvector import ensure_pgvector_extension
 from text_to_sql_agent.app.db.session import engine
 from text_to_sql_agent.mcp_app.mcp_client_module import MCPClient
+from text_to_sql_agent.app.schemas.mcp_request_schema import QuestionRequest
+from text_to_sql_agent.app.schemas.graph_request_schema import TextToSQLRequest, TextToSQLResponse, WorkflowError
 
 configure_logging()
 logger = get_logger(__name__)
@@ -81,8 +83,10 @@ register_exception_handlers(app)
 configure_otel(app, db_engine=engine)
 
 
-class QuestionRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=1000)
+
+
+
+
 
 
 router = APIRouter()
@@ -159,5 +163,26 @@ async def mcp_query(
             detail="Unable to generate or execute the query.",
         ) from exc
 
+
+@router.post("/mcp/graph_query",response_model=TextToSQLResponse)
+async def mcp_graph_query(
+    client: Annotated[MCPClient, Depends(get_mcp_client)],
+    request: QuestionRequest,    
+    )->TextToSQLResponse:
+    try:
+        result = await process_question(
+                    client=client,
+                    question=request.question)
+        return result
+    except ValueError as exc:
+        print("exc",exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        # Log the actual exception in a real application.
+        print("exc",exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate or execute the query.",
+        ) from exc
 
 app.include_router(router)

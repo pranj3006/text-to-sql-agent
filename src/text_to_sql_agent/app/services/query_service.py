@@ -7,6 +7,8 @@ from text_to_sql_agent.app.services.search_schema_service import search_schema_t
 from text_to_sql_agent.app.services.execute_sql_service import execute_sql_tool_call
 from text_to_sql_agent.app.services.generate_sql_service import generate_sql
 from text_to_sql_agent.app.services import core_service as core
+from text_to_sql_agent.app.agent.graph.graph import build_graph
+from text_to_sql_agent.app.schemas.graph_request_schema import TextToSQLRequest, TextToSQLResponse, WorkflowError
 
 async def answer_query(
     question: str,
@@ -52,3 +54,38 @@ async def answer_query(
     if execution_result["isError"]:
         return execution_result    
     return execution_result
+
+
+
+async def process_question(question: str,
+    client: MCPClient,
+    *,
+    engine: Engine | None = None,) -> TextToSQLResponse:    
+
+    text_to_sql_graph = build_graph(client, engine=engine)
+    initial_state = {
+        "question": question,
+        "schema_documents": None,
+        "generated_sql": None,
+        "validated_sql": None,
+        "query_result": None,
+        "error": None,
+        "response": None,
+    }
+    result = await text_to_sql_graph.ainvoke(initial_state)
+    error_data = result.get("error")
+
+    error = (
+        WorkflowError(**error_data)
+        if error_data
+        else None
+    )
+
+    return TextToSQLResponse(
+        success=error is None,
+        question=result["question"],
+        generated_sql=result.get("generated_sql"),
+        validated_sql=result.get("validated_sql"),
+        query_result=result.get("query_result"),
+        error=error,
+    )
