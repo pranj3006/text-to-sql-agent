@@ -15,4 +15,6 @@ class TextToSQLState(TypedDict):
 
     response: dict[str, Any] | None
 
-    
+    retry_count: int | None
+    max_retries: int | None
+    retry_history: list[dict[str, Any]] | None

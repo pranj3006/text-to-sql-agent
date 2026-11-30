@@ -21,6 +21,76 @@ def _initial_state() -> TextToSQLState:
     )
 
 
+def test_normalize_workflow_error_from_structured_error():
+    error = {
+        "code": "sql_syntax_error",
+        "category": "validation",
+        "message": "Invalid SQL near FROM",
+    }
+
+    assert nodes.normalize_workflow_error("sql_validation", error) == {
+        "stage": "sql_validation",
+        "code": "sql_syntax_error",
+        "category": "validation",
+        "message": "Invalid SQL near FROM",
+        "retryable": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "sql_parse_error",
+        "sql_syntax_error",
+        "sql_schema_error",
+    ],
+)
+def test_normalize_workflow_error_marks_sql_errors_retryable(code):
+    result = nodes.normalize_workflow_error(
+        "sql_execution",
+        {"code": code, "message": "SQL error"},
+    )
+
+    assert result["retryable"] is True
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "unknown_error",
+        "database_unavailable",
+    ],
+)
+def test_normalize_workflow_error_marks_other_codes_not_retryable(code):
+    result = nodes.normalize_workflow_error(
+        "sql_execution",
+        {"code": code, "category": "execution", "message": "Execution failed"},
+    )
+
+    assert result["retryable"] is False
+
+
+def test_normalize_workflow_error_uses_structured_error_defaults():
+    assert nodes.normalize_workflow_error("sql_validation", {}) == {
+        "stage": "sql_validation",
+        "code": "unknown_error",
+        "category": "unknown",
+        "message": "An unknown error occurred.",
+        "retryable": False,
+    }
+
+
+@pytest.mark.parametrize("error", [RuntimeError("provider unavailable"), "timeout"])
+def test_normalize_workflow_error_from_plain_error(error):
+    assert nodes.normalize_workflow_error("sql_generation", error) == {
+        "stage": "sql_generation",
+        "code": "unknown_error",
+        "category": "unknown",
+        "message": str(error),
+        "retryable": False,
+    }
+
+
 def test_route_on_error_ends_when_state_has_error():
     assert route_on_error({"error": {"stage": "sql_generation"}}) == END
 

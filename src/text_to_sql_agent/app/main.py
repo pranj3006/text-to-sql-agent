@@ -3,8 +3,9 @@ import sys
 from contextlib import asynccontextmanager
 from typing import Annotated,Any
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from mcp import StdioServerParameters
 from pydantic import BaseModel, Field
 
@@ -26,6 +27,11 @@ from text_to_sql_agent.app.db.session import engine
 from text_to_sql_agent.mcp_app.mcp_client_module import MCPClient
 from text_to_sql_agent.app.schemas.mcp_request_schema import QuestionRequest
 from text_to_sql_agent.app.schemas.graph_request_schema import TextToSQLRequest, TextToSQLResponse, WorkflowError
+from text_to_sql_agent.app.agent.graph.graph_visualizer import GraphVisualizer
+from text_to_sql_agent.app.agent.graph.graph import build_graph
+
+graph_router = APIRouter(prefix="/graphs", tags=["Graph"])
+visualizer = GraphVisualizer()
 
 configure_logging()
 logger = get_logger(__name__)
@@ -163,8 +169,60 @@ async def mcp_query(
             detail="Unable to generate or execute the query.",
         ) from exc
 
+app.include_router(router)
 
-@router.post("/mcp/graph_query",response_model=TextToSQLResponse)
+
+
+
+@graph_router.post("/{graph_name}/visualize")
+def visualize_graph(graph_name: str, request: Request):
+
+    try:
+        app_graph = build_graph(client=None)  # No client needed for visualization
+        result = visualizer.generate(
+            graph=app_graph,
+            graph_name=graph_name,
+            include_subgraphs=True,
+        )
+
+        return {
+            "success": True,
+            **result,
+            "view_url": str(
+                request.url_for(
+                    "view_graph",
+                    graph_name=result["graph_name"],
+                )
+            ),
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Graph visualization failed: {exc}"
+        )
+
+
+@graph_router.get("/{graph_name}/view")
+async def view_graph(graph_name: str):
+
+    if not graph_name.replace("_", "").replace("-", "").isalnum():
+        raise HTTPException(400, "Invalid graph name")
+
+    html_path = visualizer.output_dir / f"{graph_name}.html"
+
+    if not html_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Graph visualization not found"
+        )
+
+    return FileResponse(
+        html_path,
+        media_type="text/html"
+    )
+
+@graph_router.post("/query",response_model=TextToSQLResponse)
 async def mcp_graph_query(
     client: Annotated[MCPClient, Depends(get_mcp_client)],
     request: QuestionRequest,    
@@ -185,4 +243,5 @@ async def mcp_graph_query(
             detail="Unable to generate or execute the query.",
         ) from exc
 
-app.include_router(router)
+
+app.include_router(graph_router)

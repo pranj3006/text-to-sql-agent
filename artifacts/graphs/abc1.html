@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>abc1 - LangGraph Visualization</title>
+
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            securityLevel: 'strict',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await mermaid.run({
+                querySelector: '.mermaid'
+            });
+        });
+    </script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 24px;
+            background: #f8fafc;
+            color: #1e293b;
+        }
+
+        .header {
+            margin-bottom: 24px;
+        }
+
+        .graph-container {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 24px;
+            overflow: auto;
+        }
+
+        .mermaid {
+            display: flex;
+            justify-content: center;
+        }
+
+        .metadata {
+            color: #64748b;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h2>abc1</h2>
+        <div class="metadata">
+            Generated: 2026-11-30T07:12:03.665463+00:00
+        </div>
+    </div>
+
+    <div class="graph-container">
+        <pre class="mermaid">---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([&lt;p&gt;__start__&lt;/p&gt;]):::first
+	retrieve_schema(retrieve_schema)
+	generate_sql(generate_sql)
+	validate_execute_sql(validate_execute_sql)
+	__end__([&lt;p&gt;__end__&lt;/p&gt;]):::last
+	__start__ --&gt; retrieve_schema;
+	generate_sql -.-&gt; __end__;
+	generate_sql -. &amp;nbsp;continue&amp;nbsp; .-&gt; validate_execute_sql;
+	retrieve_schema -.-&gt; __end__;
+	retrieve_schema -. &amp;nbsp;continue&amp;nbsp; .-&gt; generate_sql;
+	validate_execute_sql --&gt; __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+</pre>
+    </div>
+
+</body>
+</html>

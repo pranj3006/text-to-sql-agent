@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -67,6 +68,72 @@ def test_health(api_mocks: tuple[TestClient, MockMCPClient]):
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_graph_view_serves_html_from_visualizer_output_directory(
+    api_mocks: tuple[TestClient, MockMCPClient],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    test_client, _mcp_client = api_mocks
+    output_dir = tmp_path / "graphs"
+    output_dir.mkdir()
+    (output_dir / "sales.html").write_text(
+        "<html>graph</html>",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(main.visualizer, "output_dir", output_dir)
+
+    with test_client:
+        response = test_client.get("/graphs/sales/view")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "text/html; charset=utf-8"
+    assert response.text == "<html>graph</html>"
+
+
+def test_graph_view_returns_404_when_html_is_missing(
+    api_mocks: tuple[TestClient, MockMCPClient],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    test_client, _mcp_client = api_mocks
+    monkeypatch.setattr(main.visualizer, "output_dir", tmp_path)
+
+    with test_client:
+        response = test_client.get("/graphs/missing/view")
+
+    assert response.status_code == 404
+
+
+def test_visualize_graph_returns_absolute_view_url(
+    api_mocks: tuple[TestClient, MockMCPClient],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    test_client, _mcp_client = api_mocks
+    monkeypatch.setattr(main, "build_graph", Mock(return_value=object()))
+    monkeypatch.setattr(
+        main.visualizer,
+        "generate",
+        Mock(
+            return_value={
+                "graph_name": "sales_graph",
+                "html_path": "artifacts/graphs/sales_graph.html",
+                "generated_at": "2026-11-30T00:00:00+00:00",
+            }
+        ),
+    )
+
+    with test_client:
+        response = test_client.post(
+            "/graphs/sales/visualize",
+            headers={"host": "graphs.example.test:8080"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["view_url"] == (
+        "http://graphs.example.test:8080/graphs/sales_graph/view"
+    )
 
 
 def test_query_success(

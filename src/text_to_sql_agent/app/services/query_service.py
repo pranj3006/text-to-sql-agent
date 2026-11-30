@@ -71,6 +71,9 @@ async def process_question(question: str,
         "query_result": None,
         "error": None,
         "response": None,
+        "retry_count": 0,
+        "max_retries": 2,
+        "retry_history": [],
     }
     result = await text_to_sql_graph.ainvoke(initial_state)
     error_data = result.get("error")
