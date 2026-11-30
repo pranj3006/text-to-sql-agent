@@ -66,7 +66,7 @@
     <div class="header">
         <h2>abc1</h2>
         <div class="metadata">
-            Generated: 2026-11-30T07:12:03.665463+00:00
+            Generated: 2026-11-30T07:15:12.618137+00:00
         </div>
     </div>
 
@@ -81,13 +81,17 @@ graph TD;
 	retrieve_schema(retrieve_schema)
 	generate_sql(generate_sql)
 	validate_execute_sql(validate_execute_sql)
+	correct_sql(correct_sql)
 	__end__([&lt;p&gt;__end__&lt;/p&gt;]):::last
 	__start__ --&gt; retrieve_schema;
+	correct_sql -. &amp;nbsp;end&amp;nbsp; .-&gt; __end__;
+	correct_sql -.-&gt; validate_execute_sql;
 	generate_sql -.-&gt; __end__;
 	generate_sql -. &amp;nbsp;continue&amp;nbsp; .-&gt; validate_execute_sql;
 	retrieve_schema -.-&gt; __end__;
 	retrieve_schema -. &amp;nbsp;continue&amp;nbsp; .-&gt; generate_sql;
-	validate_execute_sql --&gt; __end__;
+	validate_execute_sql -. &amp;nbsp;end&amp;nbsp; .-&gt; __end__;
+	validate_execute_sql -.-&gt; correct_sql;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc

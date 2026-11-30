@@ -21,6 +21,9 @@ def _state_with_generated_sql(sql: str) -> TextToSQLState:
         query_result=None,
         error=None,
         response=None,
+        retry_count=0,
+        max_retries=2,
+        retry_history=[],
     )
 
 
@@ -33,6 +36,9 @@ def test_text_to_sql_state_declares_pipeline_fields():
         "query_result": dict[str, Any] | None,
         "error": dict[str, Any] | None,
         "response": dict[str, Any] | None,
+        "retry_count": int | None,
+        "max_retries": int | None,
+        "retry_history": list[dict[str, Any]] | None,
     }
 
 
@@ -46,6 +52,9 @@ def test_text_to_sql_state_requires_all_declared_fields():
             "query_result",
             "error",
             "response",
+            "retry_count",
+            "max_retries",
+            "retry_history",
         }
     )
     assert TextToSQLState.__optional_keys__ == frozenset()
@@ -60,6 +69,9 @@ def test_text_to_sql_state_can_represent_successful_query():
         query_result={"columns": ["count"], "rows": [{"count": 105}], "row_count": 1},
         error=None,
         response={"answer": "105"},
+        retry_count=0,
+        max_retries=2,
+        retry_history=[],
     )
 
     assert isinstance(state, dict)
@@ -97,6 +109,9 @@ async def test_retrieve_schema_node_returns_documents(monkeypatch):
             query_result=None,
             error=None,
             response=None,
+            retry_count=0,
+            max_retries=2,
+            retry_history=[],
         ),
         client,
         engine=engine,
@@ -135,6 +150,9 @@ async def test_retrieve_schema_node_returns_structured_failure(monkeypatch):
             query_result=None,
             error=None,
             response=None,
+            retry_count=0,
+            max_retries=2,
+            retry_history=[],
         ),
         object(),
     )
@@ -176,6 +194,9 @@ def test_generate_sql_node_returns_generated_sql(monkeypatch):
             query_result=None,
             error=None,
             response=None,
+            retry_count=0,
+            max_retries=2,
+            retry_history=[],
         )
     )
 
@@ -207,6 +228,9 @@ def test_generate_sql_node_returns_structured_failure(monkeypatch):
             query_result=None,
             error=None,
             response=None,
+            retry_count=0,
+            max_retries=2,
+            retry_history=[],
         )
     )
 
@@ -237,6 +261,9 @@ def test_generate_sql_node_retains_empty_sql_response(monkeypatch):
             query_result=None,
             error=None,
             response=None,
+            retry_count=0,
+            max_retries=2,
+            retry_history=[],
         )
     )
 
@@ -322,6 +349,8 @@ async def test_validate_execute_sql_node_skips_execution_when_validation_fails(
     assert result == {
         "error": {
             "stage": "sql_validation",
+            "code": "sql_policy_error",
+            "category": "sql_policy",
             "message": "SQL is not allowed",
             "retryable": False,
         }
@@ -363,6 +392,8 @@ async def test_validate_execute_sql_node_retains_validated_sql_on_execution_fail
         "validated_sql": validated_sql,
         "error": {
             "stage": "sql_execution",
+            "code": "database_connection_error",
+            "category": "infrastructure",
             "message": "Database unavailable",
             "retryable": False,
         },
@@ -392,6 +423,8 @@ async def test_validate_execute_sql_node_structures_validation_exception(
     assert result == {
         "error": {
             "stage": "sql_validation",
+            "code": "unknown_error",
+            "category": "unknown",
             "message": "Validator unavailable",
             "retryable": False,
         }
@@ -424,6 +457,8 @@ async def test_validate_execute_sql_node_structures_execution_exception(
         "validated_sql": validated_sql,
         "error": {
             "stage": "sql_execution",
+            "code": "unknown_error",
+            "category": "unknown",
             "message": "Executor unavailable",
             "retryable": False,
         },

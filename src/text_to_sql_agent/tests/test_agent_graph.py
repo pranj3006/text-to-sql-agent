@@ -18,7 +18,45 @@ def _initial_state() -> TextToSQLState:
         query_result=None,
         error=None,
         response=None,
+        retry_count=0,
+        max_retries=2,
+        retry_history=[],
     )
+
+
+def _mock_sql_workflow(
+    monkeypatch,
+    validation_results,
+    corrections=(),
+):
+    search = AsyncMock(
+        return_value={"isError": False, "relevant_documents": []}
+    )
+    generate = Mock(return_value="initial sql")
+    validate = AsyncMock(side_effect=validation_results)
+    execute = AsyncMock(
+        return_value={"isError": False, "rows": [{"count": 1}]}
+    )
+    correct = Mock(side_effect=corrections)
+
+    monkeypatch.setattr(nodes, "search_schema_tool_call", search)
+    monkeypatch.setattr(nodes, "generate_sql", generate)
+    monkeypatch.setattr(nodes, "validate_sql_tool_call", validate)
+    monkeypatch.setattr(nodes, "execute_sql_tool_call", execute)
+    monkeypatch.setattr(nodes, "correct_sql", correct)
+
+    return validate, execute, correct
+
+
+def _validation_error(code="sql_syntax_error"):
+    return {
+        "isError": True,
+        "error": {
+            "code": code,
+            "category": "validation",
+            "message": "SQL validation failed",
+        },
+    }
 
 
 def test_normalize_workflow_error_from_structured_error():
@@ -141,6 +179,89 @@ async def test_graph_completes_successful_workflow(monkeypatch):
     generate.assert_called_once()
     validate.assert_awaited_once()
     execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_graph_corrects_retryable_error_and_succeeds(monkeypatch):
+    validate, execute, correct = _mock_sql_workflow(
+        monkeypatch,
+        [
+            _validation_error(),
+            {"isError": False, "validated_sql": "corrected sql"},
+        ],
+        ["corrected sql"],
+    )
+
+    result = await build_graph(object()).ainvoke(_initial_state())
+
+    assert result["error"] is None
+    assert result["generated_sql"] == "corrected sql"
+    assert result["query_result"] == {"isError": False, "rows": [{"count": 1}]}
+    assert result["retry_count"] == 1
+    assert len(result["retry_history"]) == 1
+    assert validate.await_count == 2
+    execute.assert_awaited_once()
+    correct.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_graph_stops_after_retry_limit(monkeypatch):
+    validate, execute, correct = _mock_sql_workflow(
+        monkeypatch,
+        [
+            _validation_error(),
+            _validation_error(),
+            _validation_error(),
+        ],
+        ["first correction", "second correction"],
+    )
+
+    result = await build_graph(object()).ainvoke(_initial_state())
+
+    assert result["error"]["retryable"] is True
+    assert result["generated_sql"] == "second correction"
+    assert result["retry_count"] == 2
+    assert len(result["retry_history"]) == 2
+    assert validate.await_count == 3
+    execute.assert_not_awaited()
+    assert correct.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_graph_does_not_correct_non_retryable_error(monkeypatch):
+    validate, execute, correct = _mock_sql_workflow(
+        monkeypatch,
+        [_validation_error(code="database_unavailable")],
+    )
+
+    result = await build_graph(object()).ainvoke(_initial_state())
+
+    assert result["error"]["retryable"] is False
+    validate.assert_awaited_once()
+    execute.assert_not_awaited()
+    correct.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_graph_stops_when_correction_service_fails(monkeypatch):
+    validate, execute, correct = _mock_sql_workflow(
+        monkeypatch,
+        [_validation_error()],
+        [RuntimeError("Correction service unavailable")],
+    )
+
+    result = await build_graph(object()).ainvoke(_initial_state())
+
+    assert result["error"] == {
+        "stage": "sql_correction",
+        "code": "sql_correction_error",
+        "category": "sql_generation",
+        "message": "Correction service unavailable",
+        "retryable": False,
+    }
+    validate.assert_awaited_once()
+    execute.assert_not_awaited()
+    correct.assert_called_once()
 
 
 @pytest.mark.asyncio

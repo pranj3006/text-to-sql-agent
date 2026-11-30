@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -64,3 +65,140 @@ async def test_answer_query_orchestrates_service_adapters(monkeypatch):
     assert result["rows"] == [{"customer_name": "Alice"}]
     assert result["error_code"] is None
     assert result["error_category"] is None
+
+
+@pytest.mark.parametrize(
+    (
+        "graph_result",
+        "expected_success",
+        "expected_retry_count",
+        "expected_retry_history",
+        "expected_error",
+    ),
+    [
+        pytest.param(
+            {
+                "question": "List customers",
+                "error": None,
+                "retry_count": 0,
+                "retry_history": [],
+            },
+            True,
+            0,
+            [],
+            None,
+            id="initial-sql-succeeds",
+        ),
+        pytest.param(
+            {
+                "question": "List customers",
+                "error": None,
+                "retry_count": 1,
+                "retry_history": [{"attempt": 1, "corrected_sql": "SELECT 1"}],
+            },
+            True,
+            1,
+            [{"attempt": 1, "corrected_sql": "SELECT 1"}],
+            None,
+            id="one-correction-succeeds",
+        ),
+        pytest.param(
+            {
+                "question": "List customers",
+                "error": None,
+                "retry_count": 2,
+                "retry_history": [
+                    {"attempt": 1, "corrected_sql": "SELECT 1"},
+                    {"attempt": 2, "corrected_sql": "SELECT 2"},
+                ],
+            },
+            True,
+            2,
+            [
+                {"attempt": 1, "corrected_sql": "SELECT 1"},
+                {"attempt": 2, "corrected_sql": "SELECT 2"},
+            ],
+            None,
+            id="two-corrections-succeed",
+        ),
+        pytest.param(
+            {
+                "question": "List customers",
+                "error": {
+                    "stage": "sql_correction",
+                    "message": "Correction failed",
+                    "retryable": False,
+                },
+                "retry_count": 1,
+                "retry_history": [{"attempt": 1, "corrected_sql": "SELECT 1"}],
+            },
+            False,
+            1,
+            [{"attempt": 1, "corrected_sql": "SELECT 1"}],
+            {
+                "stage": "sql_correction",
+                "message": "Correction failed",
+                "retryable": False,
+            },
+            id="correction-fails",
+        ),
+        pytest.param(
+            {
+                "question": "List customers",
+                "error": {
+                    "stage": "sql_generation",
+                    "message": "Generation failed",
+                    "retryable": False,
+                },
+                "retry_count": 0,
+                "retry_history": [],
+            },
+            False,
+            0,
+            [],
+            {
+                "stage": "sql_generation",
+                "message": "Generation failed",
+                "retryable": False,
+            },
+            id="initial-generation-fails",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_process_question_preserves_retry_metadata(
+    monkeypatch,
+    graph_result,
+    expected_success,
+    expected_retry_count,
+    expected_retry_history,
+    expected_error,
+):
+    client = object()
+    engine = object()
+    graph = Mock()
+    graph.ainvoke = AsyncMock(return_value=graph_result)
+    build_graph = Mock(return_value=graph)
+    monkeypatch.setattr(query_service, "build_graph", build_graph)
+
+    response = await query_service.process_question(
+        "List customers",
+        client,
+        engine=engine,
+    )
+
+    assert response.success is expected_success
+    assert response.retry_count == expected_retry_count
+    assert response.retry_history == expected_retry_history
+    actual_error = response.error.model_dump() if response.error else None
+    assert actual_error == expected_error
+    build_graph.assert_called_once_with(
+        client,
+        engine=engine,
+        sql_generator=query_service.generate_sql_node,
+    )
+    graph.ainvoke.assert_awaited_once()
+    initial_state = graph.ainvoke.await_args.args[0]
+    assert initial_state["retry_count"] == 0
+    assert initial_state["max_retries"] == 2
+    assert initial_state["retry_history"] == []

@@ -83,3 +83,6 @@ eval-hybrid: ## Run hybrid retrieval evaluation (uses the embedding API)
 
 embeddings-smoke: ## Smoke-test the configured embedding API
 	$(UV) run --no-sync python -m $(PACKAGE).scripts.test_run_embeddings
+
+eval-correction: ## Run the LangGraph Correcton query evaluation (uses configured model/database)
+	$(UV) run --no-sync python -m $(PACKAGE).evaluation.query_generator.correction_evaluation

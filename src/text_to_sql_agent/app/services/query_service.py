@@ -1,5 +1,5 @@
 
-from typing import Any
+from typing import Any,Callable
 from sqlalchemy import Engine
 from text_to_sql_agent.mcp_app.mcp_client_module import MCPClient
 from text_to_sql_agent.app.services.validate_sql_service import validate_sql_tool_call
@@ -8,6 +8,7 @@ from text_to_sql_agent.app.services.execute_sql_service import execute_sql_tool_
 from text_to_sql_agent.app.services.generate_sql_service import generate_sql
 from text_to_sql_agent.app.services import core_service as core
 from text_to_sql_agent.app.agent.graph.graph import build_graph
+from text_to_sql_agent.app.agent.graph.nodes import generate_sql_node
 from text_to_sql_agent.app.schemas.graph_request_schema import TextToSQLRequest, TextToSQLResponse, WorkflowError
 
 async def answer_query(
@@ -60,9 +61,10 @@ async def answer_query(
 async def process_question(question: str,
     client: MCPClient,
     *,
-    engine: Engine | None = None,) -> TextToSQLResponse:    
+    engine: Engine | None = None,
+    sql_generator: Callable = generate_sql_node) -> TextToSQLResponse:
 
-    text_to_sql_graph = build_graph(client, engine=engine)
+    text_to_sql_graph = build_graph(client, engine=engine,sql_generator=sql_generator)
     initial_state = {
         "question": question,
         "schema_documents": None,
@@ -91,4 +93,6 @@ async def process_question(question: str,
         validated_sql=result.get("validated_sql"),
         query_result=result.get("query_result"),
         error=error,
+        retry_count=result.get("retry_count", 0),
+        retry_history=result.get("retry_history", []),
     )

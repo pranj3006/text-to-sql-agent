@@ -1,0 +1,85 @@
+{
+  "total": 2,
+  "passed": 1,
+  "schema_mismatch": 0,
+  "failed": 1,
+  "errors": 0,
+  "correction_attempted": 1,
+  "accuracy": 0.5,
+  "results": [
+    {
+      "id": "C01",
+      "question": "What is the total net revenue from completed orders?",
+      "initial_sql": "\n            SELECT invalid_column\n            FROM order_items\n        ",
+      "expected_initial_error_code": "sql_schema_error",
+      "status": "PASS",
+      "latency_seconds": 4.212,
+      "initial_error": {
+        "stage": "sql_execution",
+        "code": "sql_schema_error",
+        "category": "sql_schema",
+        "message": "SQL execution failed.",
+        "retryable": true
+      },
+      "actual_initial_error_code": "sql_schema_error",
+      "initial_error_match": true,
+      "retry_count": 1,
+      "retry_history": [
+        {
+          "attempt": 1,
+          "previous_sql": "\n            SELECT invalid_column\n            FROM order_items\n        ",
+          "error": {
+            "stage": "sql_execution",
+            "code": "sql_schema_error",
+            "category": "sql_schema",
+            "message": "SQL execution failed.",
+            "retryable": true
+          },
+          "corrected_sql": "SELECT SUM(quantity * unit_price * (1 - discount_pct)) AS total_net_revenue\nFROM order_items\nJOIN orders ON order_items.order_id = orders.order_id\nWHERE orders.status = 'completed';"
+        }
+      ],
+      "correction_attempted": true,
+      "workflow_success": true,
+      "generated_sql": "SELECT SUM(quantity * unit_price * (1 - discount_pct)) AS total_net_revenue\nFROM order_items\nJOIN orders ON order_items.order_id = orders.order_id\nWHERE orders.status = 'completed';",
+      "validated_sql": "SELECT SUM(quantity * unit_price * (1 - discount_pct)) AS total_net_revenue FROM \"public\".order_items JOIN \"public\".orders ON order_items.order_id = orders.order_id WHERE orders.status = 'completed' LIMIT 100",
+      "result_match": true,
+      "output_schema_match": true,
+      "expected_columns": [
+        "total_net_revenue"
+      ],
+      "actual_columns": [
+        "total_net_revenue"
+      ],
+      "missing_columns": [],
+      "extra_columns": [],
+      "expected_rows": [
+        {
+          "total_net_revenue": "42275.000000"
+        }
+      ],
+      "actual_rows": [
+        {
+          "total_net_revenue": 42275.0
+        }
+      ],
+      "correction_execution_success": true
+    },
+    {
+      "id": "C02",
+      "question": "What is the net revenue by customer region?",
+      "initial_sql": "\n            SELECT *\n            FROM customers\n        ",
+      "expected_initial_error_code": "sql_parse_error",
+      "status": "CORRECTION_FAILED",
+      "latency_seconds": 0.141,
+      "initial_error": null,
+      "actual_initial_error_code": null,
+      "initial_error_match": false,
+      "retry_count": 0,
+      "retry_history": [],
+      "correction_attempted": false,
+      "workflow_success": true,
+      "generated_sql": "\n            SELECT *\n            FROM customers\n        ",
+      "validated_sql": "SELECT * FROM \"public\".customers LIMIT 100"
+    }
+  ]
+}

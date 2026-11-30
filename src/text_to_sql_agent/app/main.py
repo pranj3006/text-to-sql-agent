@@ -244,4 +244,10 @@ async def mcp_graph_query(
         ) from exc
 
 
+app.add_api_route(
+    "/mcp/graph_query",
+    mcp_graph_query,
+    methods=["POST"],
+    response_model=TextToSQLResponse,
+)
 app.include_router(graph_router)

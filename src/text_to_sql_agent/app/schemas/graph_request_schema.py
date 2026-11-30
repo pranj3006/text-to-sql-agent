@@ -25,3 +25,6 @@ class TextToSQLResponse(BaseModel):
     query_result: dict[str, Any] | None = None
 
     error: WorkflowError | None = None
+
+    retry_count: int = 0
+    retry_history: list[dict[str, Any]] = Field(default_factory=list)

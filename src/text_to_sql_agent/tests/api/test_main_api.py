@@ -347,6 +347,8 @@ def test_mcp_graph_query_success(
             "rows": [{"order_count": 4}],
         },
         "error": None,
+        "retry_count": 0,
+        "retry_history": [],
     }
     process_question.assert_awaited_once_with(
         client=mcp_client,
@@ -406,6 +408,8 @@ def test_graph_query_runs_successful_api_workflow(
             "rows": [{"count": 4}],
         },
         "error": None,
+        "retry_count": 0,
+        "retry_history": [],
     }
     graph_stage_mocks.search.assert_awaited_once()
     graph_stage_mocks.generate.assert_called_once()
