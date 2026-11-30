@@ -25,15 +25,14 @@ def test_build_or_tsquery_empty_input():
 
 
 @pytest.mark.asyncio
-async def test_retrieve_schema_documents():
+async def test_retrieve_schema_documents_from_postgres():
     documents = await retrieve_schema_documents(
         query="revenue OR product OR category",
         limit=5,
     )
 
     assert isinstance(documents, list)
-    assert len(documents) > 0
-    assert len(documents) <= 5
+    assert 0 < len(documents) <= 5
 
     for document in documents:
         assert document.document_id

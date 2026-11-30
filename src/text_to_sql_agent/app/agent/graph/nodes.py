@@ -11,11 +11,17 @@ from text_to_sql_agent.app.services.validate_sql_service import (
     validate_sql_tool_call,
 )
 from text_to_sql_agent.app.services.generate_sql_service import (
-    generate_sql,
+    generate_sql,correct_sql
 )
 from text_to_sql_agent.app.services.execute_sql_service import (
     execute_sql_tool_call,
 )
+
+
+def _tool_error_message(error: Any) -> Any:
+    if isinstance(error, dict):
+        return error.get("message")
+    return error
 
 
 async def retrieve_schema_node(
@@ -98,7 +104,7 @@ async def validate_execute_sql_node(
         return {
             "error": {
                 "stage": "sql_validation",
-                "message": validation_result.get("error"),
+                "message": _tool_error_message(validation_result.get("error")),
                 "retryable": False,
             }
         }
@@ -126,7 +132,7 @@ async def validate_execute_sql_node(
             "validated_sql": validated_sql,
             "error": {
                 "stage": "sql_execution",
-                "message": execution_result.get("error"),
+                "message": _tool_error_message(execution_result.get("error")),
                 "retryable": False,
             },
         }
@@ -136,3 +142,32 @@ async def validate_execute_sql_node(
         "query_result": execution_result,
         "error": None,
     }
+
+
+
+def correct_sql_node(
+    state: TextToSQLState,
+) -> dict:
+    """Generate SQL using the question and retrieved schema documents."""
+
+    try:
+        sql = correct_sql(
+            question=state["question"],
+            previous_sql=state["generated_sql"],
+            error=state["error"],
+            relevant_documents=state["schema_documents"],
+        )
+
+        return {
+            "corrected_sql": sql,
+            "error": None,
+        }
+
+    except Exception as exc:
+        return {
+            "error": {
+                "stage": "sql_correction",
+                "message": str(exc),
+                "retryable": True,
+            }
+        }

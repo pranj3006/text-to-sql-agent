@@ -54,6 +54,68 @@ async def test_validate_adapter_returns_normalized_sql():
     result = await validate_sql_tool_call("SELECT customer_name FROM customers", client)
 
     assert result["validated_sql"].endswith("LIMIT 100")
+    assert result["isError"] is False
+    assert client.calls == [
+        (
+            "validate_sql_tool",
+            {"sql": "SELECT customer_name FROM customers"},
+        )
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_code", "error_category"),
+    [
+        ("sql_parse_error", "sql_syntax"),
+        ("sql_schema_error", "sql_schema"),
+        ("sql_policy_error", "sql_policy"),
+        ("sql_authorization_error", "authorization"),
+        ("unexpected_code", "sql_validation"),
+    ],
+)
+async def test_validate_adapter_returns_structured_validation_error(
+    error_code,
+    error_category,
+):
+    client = FakeMCPClient({
+        "validate_sql_tool": SimpleNamespace(
+            isError=False,
+            structured_content={
+                "valid": False,
+                "error": "Query is not allowed",
+                "error_code": error_code,
+            },
+        )
+    })
+
+    result = await validate_sql_tool_call("DELETE FROM customers", client)
+
+    assert result["isError"] is True
+    assert result["error"] == {
+        "code": error_code,
+        "category": error_category,
+        "message": "Query is not allowed",
+    }
+
+
+@pytest.mark.asyncio
+async def test_validate_adapter_returns_mcp_transport_error():
+    client = FakeMCPClient({
+        "validate_sql_tool": SimpleNamespace(
+            isError=True,
+            content=[SimpleNamespace(text="Validator unavailable")],
+        )
+    })
+
+    result = await validate_sql_tool_call("SELECT 1", client)
+
+    assert result["isError"] is True
+    assert result["error"] == {
+        "code": "mcp_tool_error",
+        "category": "infrastructure",
+        "message": "Validator unavailable",
+    }
 
 
 @pytest.mark.asyncio
@@ -68,6 +130,8 @@ async def test_execute_adapter_returns_result():
                 "rows": [{"customer_name": "Alice"}],
                 "row_count": 1,
                 "error": None,
+                "error_code": None,
+                "error_category": None,
             },
         )
     })
@@ -80,3 +144,75 @@ async def test_execute_adapter_returns_result():
 
     assert result["isError"] is False
     assert result["rows"] == [{"customer_name": "Alice"}]
+    assert result["error_code"] is None
+    assert result["error_category"] is None
+    assert client.calls == [
+        (
+            "execute_readonly_sql",
+            {"sql": "SELECT customer_name FROM customers"},
+        )
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("structured_content", "expected_error"),
+    [
+        (
+            {
+                "success": False,
+                "error": "Column unavailable",
+                "error_code": "sql_schema_error",
+                "error_category": "sql_schema",
+            },
+            {
+                "code": "sql_schema_error",
+                "category": "sql_schema",
+                "message": "Column unavailable",
+            },
+        ),
+        (
+            {"success": False, "error": "Execution failed"},
+            {
+                "code": "database_execution_error",
+                "category": "database",
+                "message": "Execution failed",
+            },
+        ),
+    ],
+)
+async def test_execute_adapter_returns_structured_execution_error(
+    structured_content,
+    expected_error,
+):
+    client = FakeMCPClient({
+        "execute_readonly_sql": SimpleNamespace(
+            isError=False,
+            structured_content=structured_content,
+        )
+    })
+
+    result = await execute_sql_tool_call("SELECT 1", client)
+
+    assert result["isError"] is True
+    assert result["error"] == expected_error
+
+
+@pytest.mark.asyncio
+async def test_execute_adapter_returns_mcp_transport_error():
+    client = FakeMCPClient({
+        "execute_readonly_sql": SimpleNamespace(
+            is_error=True,
+            content=[SimpleNamespace(text="Executor unavailable")],
+        )
+    })
+
+    result = await execute_sql_tool_call("SELECT 1", client, question="Run query")
+
+    assert result["isError"] is True
+    assert result["error"] == {
+        "code": "mcp_tool_error",
+        "category": "infrastructure",
+        "message": "Executor unavailable",
+    }
+    assert result["question"] == "Run query"

@@ -1,4 +1,5 @@
 import importlib
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -51,6 +52,8 @@ def test_execute_readonly_sql_executes_query(sql_readonly_execution_tool, monkey
     assert response.rows == [{"customer_id": 1, "customer_name": "Alice"}]
     assert response.row_count == 1
     assert response.error is None
+    assert response.error_code is None
+    assert response.error_category is None
     mock_execute_sql.assert_called_once_with("SELECT * FROM customers LIMIT 10")
 
 
@@ -66,6 +69,8 @@ def test_execute_readonly_sql_rejects_blank_sql(sql_readonly_execution_tool):
     assert response.columns == []
     assert response.rows == []
     assert response.row_count == 0
+    assert response.error_code is None
+    assert response.error_category is None
     module.execute_sql.assert_not_called()
 
 
@@ -79,18 +84,41 @@ def test_execute_readonly_sql_returns_validation_error(sql_readonly_execution_to
     assert response.success is False
     assert response.error == "Unsafe query"
     assert response.sql is None
+    assert response.error_code is None
+    assert response.error_category is None
     mock_execute_sql.assert_called_once_with("SELECT pg_sleep(1)")
 
 
-def test_execute_readonly_sql_returns_db_error(sql_readonly_execution_tool, monkeypatch):
+@pytest.mark.parametrize(
+    ("sqlstate", "expected_code", "expected_category"),
+    [
+        ("42601", "sql_syntax_error", "sql_syntax"),
+        ("42703", "sql_schema_error", "sql_schema"),
+        ("57014", "query_cancelled", "database"),
+        ("42501", "permission_denied", "authorization"),
+        ("08006", "database_connection_error", "infrastructure"),
+        (None, "database_execution_error", "database"),
+    ],
+)
+def test_execute_readonly_sql_returns_classified_db_error(
+    sql_readonly_execution_tool,
+    monkeypatch,
+    sqlstate,
+    expected_code,
+    expected_category,
+):
     module, execute_readonly_sql = sql_readonly_execution_tool
-    mock_execute_sql = MagicMock(side_effect=SQLAlchemyError("database unavailable"))
+    database_error = SQLAlchemyError("database unavailable")
+    database_error.orig = SimpleNamespace(sqlstate=sqlstate)
+    mock_execute_sql = MagicMock(side_effect=database_error)
     monkeypatch.setattr(module, "execute_sql", mock_execute_sql)
 
     response = execute_readonly_sql("SELECT * FROM customers")
 
     assert response.success is False
-    assert response.error == "SQL execution failed. Check server logs for details."
+    assert response.error == "SQL execution failed."
+    assert response.error_code == expected_code
+    assert response.error_category == expected_category
     mock_execute_sql.assert_called_once_with("SELECT * FROM customers")
 
 
@@ -103,4 +131,6 @@ def test_execute_readonly_sql_returns_unexpected_error(sql_readonly_execution_to
 
     assert response.success is False
     assert response.error == "An unexpected error occurred during SQL execution."
+    assert response.error_code is None
+    assert response.error_category is None
     mock_execute_sql.assert_called_once_with("SELECT * FROM customers")

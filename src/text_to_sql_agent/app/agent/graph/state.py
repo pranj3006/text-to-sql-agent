@@ -14,3 +14,5 @@ class TextToSQLState(TypedDict):
     error: dict[str, Any] | None
 
     response: dict[str, Any] | None
+
+    

@@ -53,4 +53,33 @@ async def test_client_communicates_with_standalone_server_over_stdio():
             "valid": True,
             "normalized_sql": 'SELECT * FROM "public".customers LIMIT 100',
             "error": None,
+            "error_code": None,
+        }
+
+        invalid_validation_result = await client.call_tool(
+            "validate_sql_tool",
+            {"sql": "SELECT pg_sleep(1)"},
+        )
+        assert invalid_validation_result.is_error is False
+        assert invalid_validation_result.structured_content == {
+            "valid": False,
+            "normalized_sql": None,
+            "error": "The query contains a prohibited function.",
+            "error_code": "sql_policy_error",
+        }
+
+        blank_execution_result = await client.call_tool(
+            "execute_readonly_sql",
+            {"sql": "   "},
+        )
+        assert blank_execution_result.is_error is False
+        assert blank_execution_result.structured_content == {
+            "success": False,
+            "sql": None,
+            "columns": [],
+            "rows": [],
+            "row_count": 0,
+            "error": "SQL query cannot be empty or whitespace only.",
+            "error_code": None,
+            "error_category": None,
         }

@@ -295,7 +295,14 @@ async def test_validate_execute_sql_node_skips_execution_when_validation_fails(
     monkeypatch,
 ):
     validate = AsyncMock(
-        return_value={"isError": True, "error": "SQL is not allowed"}
+        return_value={
+            "isError": True,
+            "error": {
+                "code": "sql_policy_error",
+                "category": "sql_policy",
+                "message": "SQL is not allowed",
+            },
+        }
     )
     execute = AsyncMock()
     monkeypatch.setattr(
@@ -336,7 +343,14 @@ async def test_validate_execute_sql_node_retains_validated_sql_on_execution_fail
     monkeypatch.setattr(
         "text_to_sql_agent.app.agent.graph.nodes.execute_sql_tool_call",
         AsyncMock(
-            return_value={"isError": True, "error": "Database unavailable"}
+            return_value={
+                "isError": True,
+                "error": {
+                    "code": "database_connection_error",
+                    "category": "infrastructure",
+                    "message": "Database unavailable",
+                },
+            }
         ),
     )
 

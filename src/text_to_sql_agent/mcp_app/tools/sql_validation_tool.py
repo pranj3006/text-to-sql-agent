@@ -3,6 +3,10 @@ from typing import Annotated
 from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, Field
 
+from text_to_sql_agent.app.core.exceptions import (
+    SQLPolicyError,
+    get_validation_error_code,
+)
 from text_to_sql_agent.app.services.validate_sql_service import validate_sql
 
 # Configure these using your existing database/schema configuration.
@@ -22,6 +26,7 @@ class SQLValidationResponse(BaseModel):
     valid: bool
     normalized_sql: str | None = None
     error: str | None = None
+    error_code: str | None = None
 
 
 def register_sql_tools(mcp: MCPServer) -> None:
@@ -43,6 +48,7 @@ def register_sql_tools(mcp: MCPServer) -> None:
             return SQLValidationResponse(
                 valid=False,
                 error="SQL query cannot be empty or whitespace only.",
+                error_code=get_validation_error_code(SQLPolicyError("SQL query cannot be empty or whitespace only."))
             )
 
         try:
@@ -63,4 +69,5 @@ def register_sql_tools(mcp: MCPServer) -> None:
             return SQLValidationResponse(
                 valid=False,
                 error=str(exc),
+                error_code=get_validation_error_code(exc),
             )

@@ -87,6 +87,8 @@ def test_validation_and_execution_tools_work_together_with_database(
     ]
     assert execution_result.row_count == 2
     assert execution_result.error is None
+    assert execution_result.error_code is None
+    assert execution_result.error_category is None
 
 
 def test_validation_tool_rejection_does_not_execute_query(

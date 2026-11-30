@@ -407,7 +407,11 @@ def test_graph_query_preserves_generated_sql_on_validation_failure(
     test_client, _mcp_client = api_mocks
     graph_stage_mocks.validate.return_value = {
         "isError": True,
-        "error": "SQL is not allowed",
+        "error": {
+            "code": "sql_policy_error",
+            "category": "sql_policy",
+            "message": "SQL is not allowed",
+        },
     }
 
     with test_client:
@@ -435,7 +439,11 @@ def test_graph_query_preserves_validated_sql_on_execution_failure(
     test_client, _mcp_client = api_mocks
     graph_stage_mocks.execute.return_value = {
         "isError": True,
-        "error": "Database unavailable",
+        "error": {
+            "code": "database_connection_error",
+            "category": "infrastructure",
+            "message": "Database unavailable",
+        },
     }
 
     with test_client:

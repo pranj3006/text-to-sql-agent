@@ -50,29 +50,58 @@ def execute_sql(sql: str, *, engine: Engine | None = None) -> dict[str, Any]:
         "row_count": len(rows),
     }
 
-async def execute_sql_tool_call(validated_sql: str,
+async def execute_sql_tool_call(
+    validated_sql: str,
     client: MCPClient,
     *,
-    question: str = "") -> dict[str, Any]:
+    question: str = "",
+) -> dict[str, Any]:
 
     execution_result = await client.call_tool(
         "execute_readonly_sql",
-        {
-            "sql": validated_sql,
-        },
-    )    
-    
-    is_error = getattr(execution_result, "isError", getattr(execution_result, "is_error", False))
+        {"sql": validated_sql},
+    )
+
+    is_error = getattr(
+        execution_result,
+        "isError",
+        getattr(execution_result, "is_error", False),
+    )
+
     if is_error:
-        error = execution_result.content[0].text
         return {
             "question": question,
             "isError": True,
-            "error": error,
+            "error": {
+                "code": "mcp_tool_error",
+                "category": "infrastructure",
+                "message": execution_result.content[0].text,
+            },
             "model": settings.OPENAI_MODEL,
             "approach": "baseline_dynamic_schema",
         }
+
     result = execution_result.structured_content
+
+    if not result["success"]:
+        return {
+            "question": question,
+            "isError": True,
+            "error": {
+                "code": result.get(
+                    "error_code",
+                    "database_execution_error",
+                ),
+                "category": result.get(
+                    "error_category",
+                    "database",
+                ),
+                "message": result.get("error"),
+            },
+            "model": settings.OPENAI_MODEL,
+            "approach": "baseline_dynamic_schema",
+        }
+
     return {
         "isError": False,
         "question": question,

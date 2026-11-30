@@ -238,6 +238,9 @@ async def test_answer_question_converts_documents_and_returns_execution_result(
                         "columns": ["?column?"],
                         "rows": [{"?column?": 1}],
                         "row_count": 1,
+                        "error": None,
+                        "error_code": None,
+                        "error_category": None,
                     }
                 ),
             ]
@@ -266,6 +269,9 @@ async def test_answer_question_converts_documents_and_returns_execution_result(
         "columns": ["?column?"],
         "rows": [{"?column?": 1}],
         "row_count": 1,
+        "error": None,
+        "error_code": None,
+        "error_category": None,
         "model": settings.OPENAI_MODEL,
         "approach": "baseline_dynamic_schema",
     }
@@ -332,6 +338,9 @@ async def test_answer_question_returns_validation_errors(
                     "rows": [],
                     "columns": [],
                     "row_count": 0,
+                    "sql": None,
+                    "error_code": "database_execution_error",
+                    "error_category": "database",
                 }
             ),
             "Execution rejected",

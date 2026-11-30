@@ -37,6 +37,8 @@ class FakeMCPClient:
                     "rows": [{"customer_name": "Alice"}],
                     "row_count": 1,
                     "error": None,
+                    "error_code": None,
+                    "error_category": None,
                 },
             )
         raise AssertionError(f"Unexpected tool: {name}")
@@ -60,3 +62,5 @@ async def test_answer_query_orchestrates_service_adapters(monkeypatch):
 
     assert result["isError"] is False
     assert result["rows"] == [{"customer_name": "Alice"}]
+    assert result["error_code"] is None
+    assert result["error_category"] is None
